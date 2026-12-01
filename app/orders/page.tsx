@@ -38,8 +38,9 @@ import {
   deleteOrder,
   getDishes,
   analyzeOrderImage,
+  getSeasons,
 } from "@/lib/api";
-import type { Dish, Order } from "@/lib/types";
+import type { Dish, Order, Season } from "@/lib/types";
 import { OrderStatus } from "@/lib/types";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -86,6 +87,14 @@ export default function OrdersPage() {
   const [activeSearch, setActiveSearch] = useState("");
   const [expandedOrderId, setExpandedOrderId] = useState<number | null>(null);
 
+  // 檔期
+  const [seasons, setSeasons] = useState<Season[]>([]);
+  const [selectedSeasonId, setSelectedSeasonId] = useState<number | null>(null);
+  const [seasonsLoaded, setSeasonsLoaded] = useState(false);
+  const currentSeason = seasons.find((s) => s.isCurrent) ?? null;
+  // 只有在檢視目前檔期時才能新增訂單（新訂單一律歸入目前檔期）
+  const canCreateOrder = currentSeason !== null && selectedSeasonId === currentSeason.id;
+
   // 新增訂單 Dialog
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dishes, setDishes] = useState<Dish[]>([]);
@@ -106,7 +115,7 @@ export default function OrdersPage() {
     try {
       setLoading(true);
       const status = statusFilter === "ALL" ? undefined : statusFilter;
-      const data = await getOrders(status, search || undefined);
+      const data = await getOrders(status, search || undefined, selectedSeasonId ?? undefined);
       setOrders(data);
     } catch (error) {
       console.error("Failed to fetch orders:", error);
@@ -116,10 +125,25 @@ export default function OrdersPage() {
   };
 
   useEffect(() => {
-    if (isAdmin) {
+    if (!isAdmin) return;
+    (async () => {
+      try {
+        const data = await getSeasons();
+        setSeasons(data);
+        setSelectedSeasonId(data.find((s) => s.isCurrent)?.id ?? null);
+      } catch (error) {
+        console.error("Failed to fetch seasons:", error);
+      } finally {
+        setSeasonsLoaded(true);
+      }
+    })();
+  }, [isAdmin]);
+
+  useEffect(() => {
+    if (isAdmin && seasonsLoaded) {
       fetchOrders(activeSearch);
     }
-  }, [isAdmin, statusFilter, activeSearch]);
+  }, [isAdmin, seasonsLoaded, selectedSeasonId, statusFilter, activeSearch]);
 
   const handleSearch = () => {
     setActiveSearch(searchInput.trim());
@@ -320,11 +344,11 @@ export default function OrdersPage() {
           <p className="text-sm text-muted-foreground mt-1">管理年菜訂單、取餐狀態</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" onClick={openAiDialog}>
+          <Button variant="outline" onClick={openAiDialog} disabled={!canCreateOrder}>
             <Sparkles className="h-4 w-4 mr-2" />
             AI 匯入訂單
           </Button>
-          <Button onClick={openCreateDialog}>
+          <Button onClick={openCreateDialog} disabled={!canCreateOrder}>
             <Plus className="h-4 w-4 mr-2" />
             新增訂單
           </Button>
@@ -333,6 +357,37 @@ export default function OrdersPage() {
 
       {/* 搜尋框 + 狀態篩選 */}
       <div className="space-y-3">
+        {/* 檔期切換 */}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm text-muted-foreground">檔期</span>
+          {seasons.length > 0 ? (
+            <select
+              className="h-9 rounded-lg border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              value={selectedSeasonId ?? ""}
+              onChange={(e) => setSelectedSeasonId(parseInt(e.target.value, 10))}
+            >
+              {seasons.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}{s.isCurrent ? "（目前）" : ""}
+                </option>
+              ))}
+            </select>
+          ) : (
+            seasonsLoaded && <span className="text-sm font-medium">尚未建立</span>
+          )}
+          {seasonsLoaded && !currentSeason && (
+            <span className="text-sm text-destructive">
+              請先到
+              <Link href="/dishes" className="underline mx-1">年菜料理</Link>
+              開始一個檔期，才能新增訂單
+            </span>
+          )}
+          {currentSeason && !canCreateOrder && (
+            <span className="text-sm text-muted-foreground">
+              檢視舊檔期中，新增訂單請切回「{currentSeason.name}」
+            </span>
+          )}
+        </div>
         <div className="flex gap-2">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />

@@ -100,6 +100,19 @@ export interface Dish {
   updatedAt: string;
 }
 
+export interface Season {
+  id: number;
+  name: string;
+  isCurrent: boolean;
+  createdAt: string;
+}
+
+export interface StartSeasonInput {
+  name: string;
+  /** 是否將所有料理的已備貨量歸零，預設 true */
+  resetStock?: boolean;
+}
+
 export interface OrderItem {
   id: number;
   dishId: number;

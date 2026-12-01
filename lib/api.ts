@@ -17,6 +17,8 @@ import type {
   CreateCatInput,
   CreateFeedingRecordInput,
   UpdateFeedingRecordInput,
+  Season,
+  StartSeasonInput,
 } from "./types";
 
 interface QueryParams {
@@ -241,12 +243,56 @@ export async function deleteDish(id: number): Promise<void> {
   }
 }
 
+// ========== 年菜檔期 API ==========
+
+export async function getSeasons(): Promise<Season[]> {
+  const response = await fetch(`${API_BASE_URL}/api/seasons`, {
+    credentials: "include",
+  });
+  if (!response.ok) {
+    throw new Error("Failed to fetch seasons");
+  }
+  return response.json();
+}
+
+/** 取得目前檔期，尚未建立時回傳 null（後端回空 body） */
+export async function getCurrentSeason(): Promise<Season | null> {
+  const response = await fetch(`${API_BASE_URL}/api/seasons/current`, {
+    credentials: "include",
+  });
+  if (!response.ok) {
+    throw new Error("Failed to fetch current season");
+  }
+  const text = await response.text();
+  return text ? (JSON.parse(text) as Season) : null;
+}
+
+export async function startNewSeason(data: StartSeasonInput): Promise<Season> {
+  const response = await fetch(`${API_BASE_URL}/api/seasons`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+    credentials: "include",
+  });
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ message: "Unknown error" }));
+    throw new Error(error.message || "開始新檔期失敗");
+  }
+  return response.json();
+}
+
 // ========== 年菜訂單 API ==========
 
-export async function getOrders(status?: string, search?: string): Promise<Order[]> {
+/** 未指定 seasonId 時，後端預設回傳目前檔期的訂單 */
+export async function getOrders(
+  status?: string,
+  search?: string,
+  seasonId?: number,
+): Promise<Order[]> {
   const params = new URLSearchParams();
   if (status) params.set("status", status);
   if (search) params.set("search", search);
+  if (seasonId !== undefined) params.set("seasonId", String(seasonId));
   const queryString = params.toString();
   const response = await fetch(`${API_BASE_URL}/api/orders${queryString ? `?${queryString}` : ""}`, {
     credentials: "include",

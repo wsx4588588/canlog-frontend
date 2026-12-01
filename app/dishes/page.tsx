@@ -32,10 +32,12 @@ import {
   deleteDish,
   analyzeMenuImage,
   batchCreateDishes,
+  getCurrentSeason,
 } from "@/lib/api";
-import type { Dish, CreateDishInput } from "@/lib/types";
+import type { Dish, CreateDishInput, Season } from "@/lib/types";
 import { useAuth } from "@/hooks/useAuth";
 import { RestockList } from "@/components/new-year-menu/RestockList";
+import { SeasonBar } from "@/components/new-year-menu/SeasonBar";
 
 interface AiDishRow {
   name: string;
@@ -46,6 +48,7 @@ interface AiDishRow {
 export default function DishesPage() {
   const { isAdmin, isLoading: authLoading, isAuthenticated } = useAuth();
   const [dishes, setDishes] = useState<Dish[]>([]);
+  const [currentSeason, setCurrentSeason] = useState<Season | null>(null);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingDish, setEditingDish] = useState<Dish | null>(null);
@@ -67,8 +70,9 @@ export default function DishesPage() {
   const fetchDishes = async () => {
     try {
       setLoading(true);
-      const data = await getDishes();
+      const [data, season] = await Promise.all([getDishes(), getCurrentSeason()]);
       setDishes(data);
+      setCurrentSeason(season);
     } catch (error) {
       console.error("Failed to fetch dishes:", error);
     } finally {
@@ -297,7 +301,12 @@ export default function DishesPage() {
         </div>
       )}
 
-      {/* 待備貨清單 */}
+      {/* 目前檔期 */}
+      {!loading && (
+        <SeasonBar currentSeason={currentSeason} onSeasonStarted={() => fetchDishes()} />
+      )}
+
+      {/* 待備貨清單（只計算目前檔期） */}
       {!loading && <RestockList dishes={dishes} />}
 
       {/* 料理列表 */}
