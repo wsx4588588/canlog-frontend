@@ -270,7 +270,7 @@ export default function OrdersPage() {
   };
 
   const handleDeleteOrder = async (order: Order) => {
-    if (!confirm(`確定要刪除${order.customerName}的訂單嗎？（庫存將自動回補）`)) return;
+    if (!confirm(`確定要刪除${order.customerName}的訂單嗎？`)) return;
     try {
       await deleteOrder(order.id);
       await fetchOrders();
@@ -542,7 +542,7 @@ export default function OrdersPage() {
                           <option value={0}>選擇料理</option>
                           {dishes.map((d) => (
                             <option key={d.id} value={d.id}>
-                              {d.name} (${d.price}) 庫存:{d.stock}
+                              {d.name} (${d.price}) 已訂:{d.orderedQuantity}
                             </option>
                           ))}
                         </select>

@@ -91,7 +91,10 @@ export interface Dish {
   id: number;
   name: string;
   price: number;
+  /** 已備貨量（實際訂到的數量），不受訂單影響 */
   stock: number;
+  /** 已訂量（非取消訂單的數量總和），由後端計算 */
+  orderedQuantity: number;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;

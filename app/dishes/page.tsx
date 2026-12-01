@@ -35,6 +35,7 @@ import {
 } from "@/lib/api";
 import type { Dish, CreateDishInput } from "@/lib/types";
 import { useAuth } from "@/hooks/useAuth";
+import { RestockList } from "@/components/new-year-menu/RestockList";
 
 interface AiDishRow {
   name: string;
@@ -141,7 +142,7 @@ export default function DishesPage() {
       await updateDish(dish.id, { stock: newStock });
       await fetchDishes();
     } catch {
-      alert("更新庫存失敗");
+      alert("更新備貨量失敗");
     }
   };
 
@@ -264,7 +265,7 @@ export default function DishesPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">年菜料理管理</h1>
-          <p className="text-sm text-muted-foreground mt-1">管理年菜品項、售價與庫存</p>
+          <p className="text-sm text-muted-foreground mt-1">管理年菜品項、售價，依已訂量決定要備多少貨</p>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" onClick={openAiDialog}>
@@ -295,6 +296,9 @@ export default function DishesPage() {
           <p className="text-sm text-muted-foreground/70 mt-1">點擊「新增料理」或「AI 匯入菜單」開始添加</p>
         </div>
       )}
+
+      {/* 待備貨清單 */}
+      {!loading && <RestockList dishes={dishes} />}
 
       {/* 料理列表 */}
       {!loading && dishes.length > 0 && (
@@ -335,9 +339,31 @@ export default function DishesPage() {
                   </div>
                 </div>
 
-                {/* 第二行：庫存控制 - 大按鈕，方便手機操作 */}
+                {/* 第二行：已訂 / 已備 / 缺口 */}
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="rounded-lg bg-muted/40 py-1.5">
+                    <div className="text-xs text-muted-foreground">已訂</div>
+                    <div className="text-lg font-bold tabular-nums">{dish.orderedQuantity}</div>
+                  </div>
+                  <div className="rounded-lg bg-muted/40 py-1.5">
+                    <div className="text-xs text-muted-foreground">已備</div>
+                    <div className="text-lg font-bold tabular-nums">{dish.stock}</div>
+                  </div>
+                  <div className="rounded-lg bg-muted/40 py-1.5">
+                    <div className="text-xs text-muted-foreground">還需備貨</div>
+                    <div
+                      className={`text-lg font-bold tabular-nums ${
+                        dish.orderedQuantity > dish.stock ? "text-destructive" : "text-green-600"
+                      }`}
+                    >
+                      {Math.max(0, dish.orderedQuantity - dish.stock)}
+                    </div>
+                  </div>
+                </div>
+
+                {/* 第三行：備貨量調整 - 大按鈕，方便手機操作 */}
                 <div className="flex items-center gap-3 bg-muted/40 rounded-lg p-2">
-                  <span className="text-sm text-muted-foreground whitespace-nowrap">庫存</span>
+                  <span className="text-sm text-muted-foreground whitespace-nowrap">已備</span>
                   <div className="flex items-center gap-2 flex-1 justify-center">
                     <Button
                       variant="outline"
@@ -347,11 +373,7 @@ export default function DishesPage() {
                     >
                       -1
                     </Button>
-                    <span
-                      className={`min-w-[3rem] text-center text-xl font-bold tabular-nums ${
-                        dish.stock === 0 ? "text-destructive" : ""
-                      }`}
-                    >
+                    <span className="min-w-[3rem] text-center text-xl font-bold tabular-nums">
                       {dish.stock}
                     </span>
                     <Button
@@ -382,7 +404,7 @@ export default function DishesPage() {
           <DialogHeader>
             <DialogTitle>{editingDish ? "編輯料理" : "新增料理"}</DialogTitle>
             <DialogDescription>
-              {editingDish ? "修改料理的名稱、售價或庫存" : "輸入新料理的名稱、售價和初始庫存"}
+              {editingDish ? "修改料理的名稱、售價或已備貨量" : "輸入新料理的名稱與售價，已備貨量可之後再填"}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
@@ -397,7 +419,7 @@ export default function DishesPage() {
                 onChange={(e) => setFormPrice(e.target.value)} min={0} />
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium">庫存量</label>
+              <label className="text-sm font-medium">已備貨量</label>
               <div className="flex items-center gap-2 bg-muted/40 rounded-lg p-2">
                 <Button
                   type="button"
@@ -506,7 +528,7 @@ export default function DishesPage() {
                   <p>名稱重複的料理將<span className="font-semibold text-foreground">更新價格</span>，不會重複建立。</p>
                   {aiResults.some((r) => dishes.some((d) => d.name === r.name.trim())) && (
                     <p className="text-yellow-600">
-                      ⚠ 標有「已存在」的料理匯入後只會更新價格，庫存維持不變。
+                      ⚠ 標有「已存在」的料理匯入後只會更新價格，已備貨量維持不變。
                     </p>
                   )}
                 </div>
@@ -556,7 +578,7 @@ export default function DishesPage() {
                       </div>
                       {/* 庫存 - 按鈕形式 */}
                       <div className="flex items-center gap-2 bg-muted/40 rounded-lg p-2">
-                        <span className="text-sm text-muted-foreground w-10 shrink-0">庫存</span>
+                        <span className="text-sm text-muted-foreground w-10 shrink-0">已備</span>
                         <Button
                           type="button"
                           variant="outline"
